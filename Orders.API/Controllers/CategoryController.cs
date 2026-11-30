@@ -1,5 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Orders.Core.Dtos;
+using Microsoft.Extensions.Localization;
+using Orders.Core.Constant;
+using Orders.Core.Resources;
 using Orders.Infrastructure.Services.Categories;
 
 namespace Orders.API.Controllers
@@ -7,11 +10,14 @@ namespace Orders.API.Controllers
     public class CategoryController : BaseController
     {
         private readonly ICategoryService _categoryService;
+        private readonly IStringLocalizer<Messages> _localizedMessages;
 
         public CategoryController(
-            ICategoryService categoryService)
+            ICategoryService categoryService,
+            IStringLocalizer<Messages> localizedMessages)
         {
             _categoryService = categoryService;
+            _localizedMessages = localizedMessages;
         }
 
         [HttpGet]
@@ -21,7 +27,9 @@ namespace Orders.API.Controllers
             var categories =
                 await _categoryService.GetAll(searchKey);
 
-            return Ok(await GetResponse(categories));
+            return Ok(await GetResponse(
+                categories,
+                _localizedMessages[MessagesKey.WelcomeMessage]));
         }
 
         [HttpGet]

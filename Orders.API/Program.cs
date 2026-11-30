@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Microsoft.OpenApi;
+using Microsoft.AspNetCore.Localization;
+using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -72,6 +74,50 @@ builder.Services.AddAutoMapper(config =>
 //builder.Services.AddTransient<IUserService, UserService>();
 builder.Services.RegisterServices();
 
+builder.Services.AddLocalization();
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    var supportedCultures = new List<CultureInfo>
+    {
+        new("en-US"),
+        new("en"),
+        new("ar-SA"),
+        new("ar")
+    };
+
+    options.DefaultRequestCulture = new RequestCulture("en-US");
+    options.SupportedCultures = supportedCultures;
+    options.SupportedUICultures = supportedCultures;
+
+    options.RequestCultureProviders.Insert(
+        0,
+        new CustomRequestCultureProvider(context =>
+        {
+            var defaultLanguage = "en-US";
+            var userLanguages =
+                context.Request.GetTypedHeaders().AcceptLanguage;
+
+            if (userLanguages.Any() &&
+                !string.IsNullOrWhiteSpace(
+                    userLanguages.FirstOrDefault()?.ToString()))
+            {
+                var passedLanguage =
+                    userLanguages.FirstOrDefault()?.ToString();
+
+                if (!string.IsNullOrWhiteSpace(passedLanguage) &&
+                    passedLanguage.StartsWith(
+                        "ar",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    defaultLanguage = "ar-SA";
+                }
+            }
+
+            return Task.FromResult<ProviderCultureResult?>(
+                new ProviderCultureResult(defaultLanguage));
+        }));
+});
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -115,6 +161,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseRequestLocalization();
 
 app.UseAuthentication();
 app.UseAuthorization();
