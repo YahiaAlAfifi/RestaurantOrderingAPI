@@ -18,6 +18,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<JwtOptions>(
     builder.Configuration.GetSection("Jwt"));
+builder.Services.Configure<SmsOptions>(
+    builder.Configuration.GetSection("Sms"));
 
 // Add services to the container.
 builder.Services.AddDbContext<OrdersDbContext>(options =>
@@ -73,6 +75,7 @@ builder.Services.AddAutoMapper(config =>
 //builder.Services.AddTransient<ICategoryService, CategoryService>();
 //builder.Services.AddTransient<IUserService, UserService>();
 builder.Services.RegisterServices();
+builder.Services.AddHttpClient();
 
 builder.Services.AddLocalization();
 builder.Services.Configure<RequestLocalizationOptions>(options =>
