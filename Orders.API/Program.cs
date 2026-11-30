@@ -11,11 +11,17 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Microsoft.OpenApi;
+using Microsoft.AspNetCore.Localization;
+using System.Globalization;
+using Hangfire;
+using Hangfire.SqlServer;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<JwtOptions>(
     builder.Configuration.GetSection("Jwt"));
+builder.Services.Configure<SmsOptions>(
+    builder.Configuration.GetSection("Sms"));
 
 // Add services to the container.
 builder.Services.AddDbContext<OrdersDbContext>(options =>
@@ -71,6 +77,68 @@ builder.Services.AddAutoMapper(config =>
 //builder.Services.AddTransient<ICategoryService, CategoryService>();
 //builder.Services.AddTransient<IUserService, UserService>();
 builder.Services.RegisterServices();
+builder.Services.AddHttpClient();
+
+builder.Services.AddLocalization();
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    var supportedCultures = new List<CultureInfo>
+    {
+        new("en-US"),
+        new("en"),
+        new("ar-SA"),
+        new("ar")
+    };
+
+    options.DefaultRequestCulture = new RequestCulture("en-US");
+    options.SupportedCultures = supportedCultures;
+    options.SupportedUICultures = supportedCultures;
+
+    options.RequestCultureProviders.Insert(
+        0,
+        new CustomRequestCultureProvider(context =>
+        {
+            var defaultLanguage = "en-US";
+            var userLanguages =
+                context.Request.GetTypedHeaders().AcceptLanguage;
+
+            if (userLanguages.Any() &&
+                !string.IsNullOrWhiteSpace(
+                    userLanguages.FirstOrDefault()?.ToString()))
+            {
+                var passedLanguage =
+                    userLanguages.FirstOrDefault()?.ToString();
+
+                if (!string.IsNullOrWhiteSpace(passedLanguage) &&
+                    passedLanguage.StartsWith(
+                        "ar",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    defaultLanguage = "ar-SA";
+                }
+            }
+
+            return Task.FromResult<ProviderCultureResult?>(
+                new ProviderCultureResult(defaultLanguage));
+        }));
+});
+
+builder.Services.AddHangfire(configuration => configuration
+    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+    .UseSimpleAssemblyNameTypeSerializer()
+    .UseRecommendedSerializerSettings()
+    .UseSqlServerStorage(
+        builder.Configuration.GetConnectionString(
+            "HangfireConnection"),
+        new SqlServerStorageOptions
+        {
+            CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+            SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
+            QueuePollInterval = TimeSpan.Zero,
+            UseRecommendedIsolationLevel = true,
+            DisableGlobalLocks = true
+        }));
+builder.Services.AddHangfireServer();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -116,8 +184,17 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseRequestLocalization();
+
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.UseHangfireDashboard("/hangfire");
+
+RecurringJob.AddOrUpdate(
+    "Print My Name",
+    () => Console.WriteLine("Welcome to job!"),
+    Cron.Minutely);
 
 app.MapControllers();
 

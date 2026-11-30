@@ -9,11 +9,13 @@ namespace Orders.API.Controllers
     [Route("api/[controller]/[action]")]
     public class BaseController : Controller
     {
-        protected async Task<APIResponseViewModel> GetResponse(object data)
+        protected async Task<APIResponseViewModel> GetResponse(
+            object data,
+            string message = "Done")
         {
             var response = new APIResponseViewModel(
                 true,
-                "Done",
+                message,
                 data);
 
             return response;
